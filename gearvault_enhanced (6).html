@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GearVault — Agency Inventory</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ─── DESIGN TOKENS ─── */
+:root {
+  --bg:       #f4f1ec;
+  --surface:  #ffffff;
+  --surface2: #eeebe4;
+  --surface3: #e6e2d9;
+  --border:   rgba(0,0,0,0.08);
+  --border2:  rgba(0,0,0,0.14);
+  --text:     #18160f;
+  --muted:    #857f72;
+  --accent:   #c94f24;
+  --accent2:  #f0c94a;
+  --green:    #256e3e;
+  --green-bg: #e9f6ef;
+  --amber:    #b87000;
+  --amber-bg: #fff8e4;
+  --red:      #b83030;
+  --red-bg:   #fdeaea;
+  --blue:     #2550b0;
+  --blue-bg:  #edf1fc;
+  --orange:   #b85200;
+  --orange-bg:#fff1e4;
+  --radius:   10px;
+  --radius-lg:16px;
+  --shadow:   0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05);
+  --shadow-lg:0 8px 32px rgba(0,0,0,0.12);
+  --font:     'Syne', sans-serif;
+  --mono:     'DM Mono', monospace;
+  --sidebar:  248px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; min-height: 100vh; }
+
+/* ─── ROLE PICKER ─── */
+#role-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); padding: 24px; }
+.rp-card { background: var(--surface); border-radius: 24px; box-shadow: var(--shadow-lg); padding: 44px; width: 500px; max-width: 100%; border: 1px solid var(--border); }
+.rp-brand { font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.rp-title { font-size: 30px; font-weight: 800; letter-spacing: -0.8px; color: var(--text); margin-bottom: 4px; }
+.rp-sub { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+.rp-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.rp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.rp-person { border: 2px solid var(--border2); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: all .15s; position: relative; }
+.rp-person:hover { border-color: var(--accent); background: #fdf8f5; }
+.rp-person.selected { border-color: var(--accent); background: #fceee8; }
+.rp-person-name { font-weight: 700; font-size: 15px; }
+.rp-person-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.rp-person-badge { position: absolute; top: 10px; right: 10px; font-size: 10px; font-weight: 700; letter-spacing: .5px; padding: 2px 7px; border-radius: 20px; }
+.badge-owner { background: #fde0d4; color: var(--accent); }
+.badge-emp   { background: var(--blue-bg); color: var(--blue); }
+.btn-enter { width: 100%; padding: 15px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: var(--font); font-size: 15px; font-weight: 700; cursor: pointer; letter-spacing: .3px; transition: opacity .15s, transform .1s; margin-top: 4px; }
+.btn-enter:hover { opacity: .9; transform: translateY(-1px); }
+.btn-enter:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+
+/* ─── EMAIL SETUP BANNER ─── */
+.setup-banner { background: #fff8e4; border: 1px solid rgba(184,112,0,.25); border-radius: 10px; padding: 12px 14px; margin-bottom: 20px; font-size: 12px; color: var(--amber); display: flex; gap: 8px; align-items: flex-start; }
+.setup-banner strong { display: block; font-weight: 700; margin-bottom: 2px; }
+.setup-btn { font-size: 11px; font-weight: 700; color: var(--amber); background: rgba(184,112,0,.12); border: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; margin-top: 6px; font-family: var(--font); }
+
+/* ─── APP SHELL ─── */
+#app { display: none; min-height: 100vh; }
+.shell { display: flex; }
+
+/* ─── SIDEBAR ─── */
+.sidebar { width: var(--sidebar); background: var(--text); height: 100vh; position: fixed; top: 0; left: 0; display: flex; flex-direction: column; z-index: 100; transition: transform .25s; }
+.sb-brand { padding: 24px 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.sb-logo { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+.sb-logo span { color: var(--accent); }
+.sb-tagline { font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; }
+.sb-user { margin: 12px; padding: 12px 14px; background: rgba(255,255,255,0.07); border-radius: 10px; }
+.sb-user-name { font-weight: 700; color: #fff; font-size: 14px; }
+.sb-user-role { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+.sb-user-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #4ade80; }
+.sb-email-status { font-size: 10px; margin-top: 6px; padding: 3px 8px; border-radius: 20px; display: inline-block; }
+.email-ok  { background: rgba(37,110,62,.3); color: #6eebb8; }
+.email-bad { background: rgba(184,112,0,.3); color: #f5c842; }
+
+nav { flex: 1; padding: 10px; overflow-y: auto; }
+.nav-section { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.22); padding: 14px 10px 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: rgba(255,255,255,0.5); font-size: 13px; font-weight: 600; transition: all .15s; margin-bottom: 2px; }
+.nav-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-item.active { background: var(--accent); color: #fff; }
+.nav-ico { font-size: 16px; width: 22px; text-align: center; }
+.sb-bottom { padding: 12px; border-top: 1px solid rgba(255,255,255,0.07); }
+.btn-switch { width: 100%; padding: 10px; background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.6); border: none; border-radius: 8px; font-family: var(--font); font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.btn-switch:hover { background: rgba(255,255,255,0.13); color: #fff; }
+
+/* ─── EMAIL CONFIG MODAL ─── */
+.email-steps { background: var(--surface2); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 12px; }
+.email-steps ol { padding-left: 16px; line-height: 2; color: var(--muted); }
+.email-steps ol li strong { color: var(--text); }
+.email-link { color: var(--accent); text-decoration: underline; }
+
+/* ─── MAIN ─── */
+.main { margin-left: var(--sidebar); flex: 1; min-height: 100vh; }
+.mobile-bar { display: none; align-items: center; gap: 12px; padding: 14px 16px; background: var(--text); position: sticky; top: 0; z-index: 50; }
+.hamburger { background: none; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+.mobile-logo { font-weight: 800; color: #fff; font-size: 16px; }
+.mobile-logo span { color: var(--accent); }
+.sb-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 90; }
+.content { padding: 28px; }
+.page { display: none; }
+.page.active { display: block; }
+
+/* ─── PAGE HEADER ─── */
+.ph { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
+.ph-left {}
+.ph-title { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+.ph-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.ph-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ─── BUTTONS ─── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; border-radius: var(--radius); font-family: var(--font); font-size: 13px; font-weight: 700; border: none; cursor: pointer; transition: all .15s; white-space: nowrap; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { opacity: .88; transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--border2); }
+.btn-ghost:hover { background: var(--surface2); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid rgba(184,48,48,.2); }
+.btn-danger:hover { background: #f8dede; }
+.btn-success { background: var(--green-bg); color: var(--green); border: 1px solid rgba(37,110,62,.2); }
+.btn-success:hover { background: #d5efe0; }
+.btn-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(184,112,0,.2); }
+.btn-checkin  { background: var(--green-bg); color: var(--green); border: 1.5px solid rgba(37,110,62,.3); font-weight: 700; }
+.btn-checkin:hover { background: #c8ecd8; transform: translateY(-1px); }
+.btn-checkout { background: var(--red-bg); color: var(--red); border: 1.5px solid rgba(184,48,48,.3); font-weight: 700; }
+.btn-checkout:hover { background: #f5d5d5; transform: translateY(-1px); }
+
+/* ─── STAT CARDS ─── */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 12px; margin-bottom: 24px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow); }
+.stat-val { font-size: 32px; font-weight: 800; letter-spacing: -1.5px; }
+.stat-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+.c-accent { color: var(--accent); }
+.c-red    { color: var(--red); }
+.c-amber  { color: var(--amber); }
+.c-green  { color: var(--green); }
+.c-muted  { color: var(--muted); }
+.c-blue   { color: var(--blue); }
+
+/* ─── FILTER BAR ─── */
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.pill { padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1.5px solid var(--border2); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .15s; white-space: nowrap; }
+.pill:hover { border-color: var(--accent); color: var(--accent); }
+.pill.on { background: #fde0d4; border-color: var(--accent); color: var(--accent); }
+.search { background: var(--surface); border: 1.5px solid var(--border2); border-radius: 8px; padding: 7px 12px; color: var(--text); font-family: var(--font); font-size: 13px; outline: none; width: 200px; transition: border .15s; }
+.search:focus { border-color: var(--accent); }
+
+/* ─── GADGET GRID ─── */
+.gadget-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 12px; }
+.g-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 18px; transition: border .15s, box-shadow .15s; position: relative; box-shadow: var(--shadow); }
+.g-card:hover { border-color: var(--border2); box-shadow: var(--shadow-lg); }
+.g-card.maintenance { border-color: var(--amber); background: var(--amber-bg); }
+.g-cat { font-size: 11px; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; gap: 5px; font-weight: 600; }
+.g-brand { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
+.g-name { font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 6px; letter-spacing: -.2px; }
+.g-qty { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.g-qty strong { color: var(--text); }
+.g-footer { display: flex; align-items: center; justify-content: space-between; }
+.g-actions { display: flex; gap: 6px; margin-top: 10px; }
+.low-tag { position: absolute; top: 12px; right: 12px; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: var(--amber-bg); color: var(--amber); }
+.usage-tag { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+/* ─── STATUS BADGES ─── */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+.b-avail    { background: var(--green-bg);  color: var(--green);  }
+.b-partial  { background: var(--amber-bg);  color: var(--amber);  }
+.b-out      { background: var(--red-bg);    color: var(--red);    }
+.b-maint    { background: var(--orange-bg); color: var(--orange); }
+.b-booked   { background: var(--blue-bg);   color: var(--blue);   }
+.b-returned { background: var(--green-bg);  color: var(--green);  }
+.b-damaged  { background: var(--red-bg);    color: var(--red);    }
+
+/* ─── SECTION HEAD ─── */
+.sec-head { display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); padding: 8px 0; margin: 20px 0 10px; border-bottom: 1px solid var(--border); }
+
+/* ─── TABLE ─── */
+.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface2); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+/* ─── MODAL ─── */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 500; display: none; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(3px); }
+.modal-bg.open { display: flex; }
+.modal { background: var(--surface); border-radius: var(--radius-lg); width: 540px; max-width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); border: 1px solid var(--border2); }
+.modal-h { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.modal-title { font-size: 18px; font-weight: 800; letter-spacing: -.4px; }
+.modal-close { background: none; border: none; font-size: 22px; color: var(--muted); cursor: pointer; line-height: 1; padding: 4px 6px; border-radius: 6px; }
+.modal-close:hover { background: var(--surface2); color: var(--text); }
+.modal-body { padding: 20px 24px; }
+.modal-foot { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ─── FORM ─── */
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 7px; }
+.field input, .field select, .field textarea { width: 100%; background: var(--surface2); border: 1.5px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--font); font-size: 14px; padding: 10px 14px; outline: none; transition: border .2s; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); background: #fff; }
+.field textarea { resize: vertical; min-height: 72px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ─── TIME INPUT SPECIAL ─── */
+.time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ─── BOOKING GADGET PICKER ─── */
+.bk-g-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--border2); border-radius: 8px; margin-bottom: 7px; cursor: pointer; transition: all .15s; background: var(--surface2); }
+.bk-g-item:hover { border-color: var(--accent); background: #fdf8f5; }
+.bk-g-item.sel { border-color: var(--accent); background: #fceee8; }
+.bk-g-item.disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+.bk-g-name { flex: 1; font-size: 13px; font-weight: 600; }
+.bk-g-brand { font-size: 10px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.bk-g-avail { font-size: 11px; color: var(--muted); }
+
+/* ─── CONFLICT WARNING ─── */
+.conflict-warn { padding: 10px 14px; background: var(--amber-bg); border: 1px solid rgba(184,112,0,.25); border-radius: 8px; font-size: 12px; color: var(--amber); margin-top: 10px; }
+
+/* ─── HISTORY TIMELINE ─── */
+.timeline {}
+.tl-item { display: flex; gap: 14px; padding-bottom: 16px; position: relative; }
+.tl-item::before { content: ''; position: absolute; left: 17px; top: 28px; bottom: 0; width: 1px; background: var(--border2); }
+.tl-item:last-child::before { display: none; }
+.tl-dot { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid var(--border2); background: var(--surface); z-index: 1; }
+.tl-dot.out { background: var(--red-bg); border-color: var(--red); }
+.tl-dot.in  { background: var(--green-bg); border-color: var(--green); }
+.tl-dot.bk  { background: var(--blue-bg); border-color: var(--blue); }
+.tl-body { flex: 1; padding-top: 4px; }
+.tl-who { font-weight: 700; font-size: 13px; }
+.tl-action { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.tl-time { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+.tl-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tl-tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+
+/* ─── TOAST ─── */
+.toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; max-width: 320px; }
+.toast { background: var(--text); color: #fff; border-radius: 10px; padding: 12px 16px; font-size: 13px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-lg); animation: toastIn .2s ease; }
+.toast.success { background: var(--green); }
+.toast.error   { background: var(--red); }
+.toast.info    { background: var(--blue); }
+@keyframes toastIn { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── EMPTY STATE ─── */
+.empty { text-align: center; padding: 56px 24px; color: var(--muted); }
+.empty-ico { font-size: 48px; margin-bottom: 14px; }
+.empty-txt { font-size: 14px; }
+
+/* ─── WHO HAS WHAT CARD ─── */
+.who-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.who-name { font-size: 16px; font-weight: 800; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.who-date { font-size: 12px; color: var(--muted); margin-bottom: 12px; font-family: var(--mono); }
+.who-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.who-tag { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; background: var(--red-bg); color: var(--red); border: 1px solid rgba(184,48,48,.15); }
+
+/* ─── CHECKIN LIST ─── */
+.ci-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--surface2); border-radius: 8px; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
+
+/* ─── DIVIDER ─── */
+hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+
+/* ─── QTY PICKER ─── */
+.qty-row { display:flex; align-items:center; gap:0; }
+.qty-btn { width:28px; height:28px; border:1.5px solid var(--border2); background:var(--surface); color:var(--text); font-size:16px; font-weight:700; cursor:pointer; border-radius:6px; display:flex; align-items:center; justify-content:center; transition:all .1s; line-height:1; }
+.qty-btn:hover:not(:disabled) { background:var(--accent); color:#fff; border-color:var(--accent); }
+.qty-btn:disabled { opacity:.3; cursor:not-allowed; }
+.qty-val { width:32px; text-align:center; font-weight:800; font-size:14px; font-family:var(--mono); }
+
+/* ─── AI SUGGEST BOX ─── */
+.ai-suggest-wrap { background:linear-gradient(135deg,#fdf8f5,#f4f0fc); border:1.5px solid rgba(201,79,36,.2); border-radius:10px; padding:14px; margin-bottom:14px; }
+.ai-suggest-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--accent); margin-bottom:8px; }
+.ai-suggest-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.ai-chip { padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; background:var(--surface); border:1.5px solid var(--border2); cursor:pointer; transition:all .15s; }
+.ai-chip:hover { border-color:var(--accent); background:#fceee8; color:var(--accent); }
+.ai-chip.applied { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+/* ─── STAT CARD CLICKABLE ─── */
+.stat.clickable { cursor:pointer; transition:all .15s; }
+.stat.clickable:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:var(--shadow-lg); }
+
+/* ─── QUICK VIEW PANEL ─── */
+.quick-panel { background:var(--surface); border:1.5px solid var(--border2); border-radius:var(--radius-lg); margin-top:16px; overflow:hidden; box-shadow:var(--shadow); animation:slideDown .2s ease; }
+@keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
+.quick-panel-head { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface2); border-bottom:1px solid var(--border); }
+.quick-panel-title { font-size:13px; font-weight:700; }
+.quick-panel-close { background:none; border:none; font-size:18px; color:var(--muted); cursor:pointer; }
+.quick-panel-body { padding:12px 16px; max-height:340px; overflow-y:auto; }
+.qp-item { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.qp-item:last-child { border-bottom:none; }
+
+/* ─── MOBILE ─── */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: none; }
+  .sb-overlay.open { display: block; }
+  .main { margin-left: 0; }
+  .mobile-bar { display: flex; }
+  .content { padding: 16px; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .gadget-grid { grid-template-columns: 1fr; }
+  .ph { flex-direction: column; }
+  .filter-bar .search { width: 100%; }
+  .field-row { grid-template-columns: 1fr; }
+  .time-row { grid-template-columns: 1fr; }
+}
+
+/* ─── FAB ─── */
+.fab { position: fixed; bottom: 28px; right: 28px; z-index: 80; width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: #fff; border: none; font-size: 26px; cursor: pointer; box-shadow: 0 4px 20px rgba(201,79,36,.4); transition: transform .15s, box-shadow .15s; display: flex; align-items: center; justify-content: center; font-weight: 300; }
+.fab:hover { transform: scale(1.08); box-shadow: 0 6px 28px rgba(201,79,36,.5); }
+
+/* ─── OWNER TABLE ─── */
+.owner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 14px; margin-bottom: 24px; }
+.owner-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow); }
+.owner-card-name { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+.owner-card-role { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
+.owner-card-stats { display: flex; gap: 16px; }
+.owner-stat { text-align: center; }
+.owner-stat-val { font-size: 22px; font-weight: 800; letter-spacing: -1px; }
+.owner-stat-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.owner-divider { width: 1px; background: var(--border2); }
+
+/* ─── INLINE INFO BOX ─── */
+.info-box { padding: 10px 14px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; }
+.info-box.blue { background: var(--blue-bg); color: var(--blue); }
+.info-box.green { background: var(--green-bg); color: var(--green); }
+.info-box.amber { background: var(--amber-bg); color: var(--amber); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════ ROLE PICKER ══════════════════════════ -->
+<div id="role-screen">
+  <div class="rp-card">
+    <div class="rp-brand">⬡ GearVault</div>
+    <div class="rp-title">Who are you today?</div>
+    <div class="rp-sub">Pick your profile to access the inventory</div>
+
+    <div id="email-setup-banner" class="setup-banner" style="display:none">
+      ⚠️ <div>
+        <strong>Email not configured</strong>
+        Owner email notifications are disabled. Set up Resend to enable them.
+        <br><button class="setup-btn" onclick="openEmailConfig()">Configure email →</button>
+      </div>
+    </div>
+
+    <div class="rp-label">Owners</div>
+    <div class="rp-grid" id="owner-grid"></div>
+
+    <div class="rp-label" style="margin-top:4px">Employees</div>
+    <div class="rp-grid" id="emp-grid"></div>
+
+    <button class="btn-enter" id="btn-enter" onclick="enterApp()" disabled>Select a profile to continue →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════ APP ══════════════════════════ -->
+<div id="app">
+  <div class="sb-overlay" id="sb-overlay" onclick="closeSB()"></div>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-brand">
+        <div class="sb-logo">Gear<span>Vault</span></div>
+        <div class="sb-tagline">Agency Inventory</div>
+      </div>
+      <div class="sb-user">
+        <div class="sb-user-name"><span class="sb-user-dot"></span><span id="sb-name">—</span></div>
+        <div class="sb-user-role" id="sb-role">—</div>
+        <div id="sb-email-status"></div>
+      </div>
+      <nav id="nav"></nav>
+      <div class="sb-bottom">
+        <button class="btn-switch" onclick="switchUser()">⟵ Switch profile</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="mobile-bar">
+        <button class="hamburger" onclick="toggleSB()">☰</button>
+        <div class="mobile-logo">Gear<span>Vault</span></div>
+      </div>
+      <div class="content">
+
+        <!-- INVENTORY -->
+        <div class="page" id="page-inventory">
+          <div class="ph">
+            <div class="ph-left">
+              <div class="ph-title">Inventory</div>
+              <div class="ph-sub">All gadgets · <span id="inv-count">0</span> types</div>
+            </div>
+            <div class="ph-actions">
+              <input class="search" id="inv-search" placeholder="Search gadgets…" oninput="renderInv()"/>
+              <button class="btn btn-ghost btn-sm" id="btn-book-sel" onclick="openBookingModal()" style="display:none">📅 Book selected (<span id="sel-count">0</span>)</button>
+            </div>
+          </div>
+          <div class="stats-row" id="inv-stats"></div>
+          <div class="filter-bar" id="inv-filters"></div>
+          <div id="inv-quick-panel" style="display:none"></div>
+          <div id="inv-body"></div>
+        </div>
+
+        <!-- BOOKINGS -->
+        <div class="page" id="page-bookings">
+          <div class="ph">
+            <div class="ph-left">
+              <div class="ph-title" id="bk-title">Bookings</div>
+              <div class="ph-sub" id="bk-sub">Your shoot schedule</div>
+            </div>
+            <div class="ph-actions">
+              <button class="btn btn-primary" onclick="openBookingModal()">+ New booking</button>
+            </div>
+          </div>
+          <div id="bk-body"></div>
+        </div>
+
+        <!-- HISTORY / LOG -->
+        <div class="page" id="page-log">
+          <div class="ph">
+            <div class="ph-left">
+              <div class="ph-title">Activity Log</div>
+              <div class="ph-sub">Full checkin / checkout history</div>
+            </div>
+          </div>
+          <div id="log-body"></div>
+        </div>
+
+        <!-- WHO HAS WHAT -->
+        <div class="page" id="page-who">
+          <div class="ph">
+            <div class="ph-left">
+              <div class="ph-title">Who Has What</div>
+              <div class="ph-sub">Live gadget allocation</div>
+            </div>
+          </div>
+          <div id="who-body"></div>
+        </div>
+
+        <!-- OWNER OVERVIEW (owner only) -->
+        <div class="page" id="page-owners">
+          <div class="ph">
+            <div class="ph-left">
+              <div class="ph-title">Owner Overview</div>
+              <div class="ph-sub">Team inventory summary & analytics</div>
+            </div>
+            <div class="ph-actions">
+              <button class="btn btn-ghost btn-sm" onclick="openEmailConfig()">⚙ Email Config</button>
+            </div>
+          </div>
+          <div id="analytics-section"></div>
+          <div id="owners-body"></div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<button class="fab" id="fab-add" onclick="openAddGadget()" style="display:none" title="Add gadget">+</button>
+
+<!-- ══════════════════════════ MODALS ══════════════════════════ -->
+
+<!-- Add Gadget -->
+<div class="modal-bg" id="m-add">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">Add gadget</div>
+      <button class="modal-close" onclick="closeModal('m-add')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Gadget name *</label><input id="ag-name" placeholder="e.g. Sony FX3 Cinema Camera"/></div>
+      <div class="field"><label>Brand (optional)</label><input id="ag-brand" placeholder="e.g. Sony, Canon, DJI…"/></div>
+      <div class="field"><label>Category</label>
+        <select id="ag-cat">
+          <option>Cameras &amp; Lenses</option><option>Drones</option>
+          <option>Lights &amp; Lighting Gear</option><option>Audio Equipment</option>
+          <option>Stabilizers &amp; Rigs</option><option>Accessories &amp; Misc</option>
+        </select>
+      </div>
+      <div class="field"><label>Quantity</label><input type="number" id="ag-qty" value="1" min="1"/></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('m-add')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNewGadget()">Add gadget</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Gadget -->
+<div class="modal-bg" id="m-edit">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">Edit gadget</div>
+      <button class="modal-close" onclick="closeModal('m-edit')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="eg-id"/>
+      <div class="field"><label>Name</label><input id="eg-name"/></div>
+      <div class="field"><label>Brand (optional)</label><input id="eg-brand" placeholder="e.g. Sony, Canon, DJI…"/></div>
+      <div class="field"><label>Category</label>
+        <select id="eg-cat">
+          <option>Cameras &amp; Lenses</option><option>Drones</option>
+          <option>Lights &amp; Lighting Gear</option><option>Audio Equipment</option>
+          <option>Stabilizers &amp; Rigs</option><option>Accessories &amp; Misc</option>
+        </select>
+      </div>
+      <div class="field"><label>Quantity</label><input type="number" id="eg-qty" min="1"/></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger btn-sm" onclick="deleteGadget()">Delete</button>
+      <button class="btn btn-ghost" onclick="closeModal('m-edit')">Cancel</button>
+      <button class="btn btn-primary" onclick="updateGadget()">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-bg" id="m-book">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">New booking</div>
+      <button class="modal-close" onclick="closeModal('m-book')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Shoot date *</label><input type="date" id="bk-date" oninput="refreshBkGadgets()"/></div>
+      <div class="time-row">
+        <div class="field"><label>Check-out time</label><input type="time" id="bk-time-out" value="09:00"/></div>
+        <div class="field"><label>Expected return time</label><input type="time" id="bk-time-in" value="18:00"/></div>
+      </div>
+
+      <!-- AI Suggestions -->
+      <div class="ai-suggest-wrap">
+        <div class="ai-suggest-title">🤖 AI Gear Suggestions</div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div style="flex:1" class="field" style="margin-bottom:0">
+            <label>Describe your shoot</label>
+            <input id="bk-ai-desc" placeholder="e.g. outdoor wedding, product shoot, drone aerial…" style="margin-bottom:0"/>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="aiSuggestGear()" id="btn-ai-suggest" style="white-space:nowrap;margin-bottom:0">✨ Suggest</button>
+        </div>
+        <div id="bk-ai-chips" class="ai-suggest-chips"></div>
+      </div>
+
+      <div class="field"><label>Shoot notes (optional)</label><input id="bk-notes" placeholder="Outdoor shoot, studio session, wedding…"/></div>
+      <div class="field" style="margin-top:4px">
+        <label style="display:flex;align-items:center;justify-content:space-between">
+          <span>Select gadgets *</span>
+          <span id="bk-sel-summary" style="font-size:11px;color:var(--accent);font-weight:600"></span>
+        </label>
+        <div id="bk-gadget-list" style="margin-top:8px"><div style="color:var(--muted);font-size:13px">Pick a date first</div></div>
+      </div>
+      <div id="bk-conflict" style="display:none" class="conflict-warn"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('m-book')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitBooking()">Confirm booking</button>
+    </div>
+  </div>
+</div>
+
+<!-- Checkout Confirm -->
+<div class="modal-bg" id="m-checkout">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">📤 Confirm Check-out</div>
+      <button class="modal-close" onclick="closeCheckoutModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- Live clock -->
+      <div id="co-datetime-display" style="background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;margin-bottom:16px;line-height:1.6"></div>
+
+      <p style="color:var(--muted);font-size:13px;margin-bottom:14px">The following items will be marked as <strong style="color:var(--red)">In Use</strong>:</p>
+      <div id="co-items"></div>
+      <div style="margin-top:12px" class="info-box blue">📧 Owner will be notified via email when you confirm.</div>
+      <div class="field" style="margin-top:12px"><label>Override checkout time (optional)</label><input type="time" id="co-actual-time"/></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeCheckoutModal()">Cancel</button>
+      <button class="btn btn-checkout" onclick="submitCheckout()">✓ Confirm Check-out</button>
+    </div>
+  </div>
+</div>
+
+<!-- Check-in -->
+<div class="modal-bg" id="m-checkin">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">📥 Confirm Check-in</div>
+      <button class="modal-close" onclick="closeModal('m-checkin')">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="ci-items"></div>
+      <div class="field" style="margin-top:4px"><label>Actual return time (optional)</label><input type="time" id="ci-actual-time"/></div>
+      <hr/>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600">
+        <input type="checkbox" id="dmg-flag" style="width:16px;height:16px;accent-color:var(--red)" onchange="document.getElementById('dmg-wrap').style.display=this.checked?'block':'none'"/>
+        Report damage on returned item(s)
+      </label>
+      <div id="dmg-wrap" style="display:none;margin-top:12px">
+        <div class="field"><label>Damage details</label><textarea id="dmg-notes" placeholder="Describe what's damaged…"></textarea></div>
+      </div>
+      <div class="info-box blue" style="margin-top:12px">📧 Owner will be notified via email on check-in.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('m-checkin')">Cancel</button>
+      <button class="btn btn-checkin" onclick="submitCheckin()">✓ Confirm Check-in</button>
+    </div>
+  </div>
+</div>
+
+<!-- Email Config Modal — Resend -->
+<div class="modal-bg" id="m-email">
+  <div class="modal">
+    <div class="modal-h">
+      <div class="modal-title">✉ Email Setup — Resend</div>
+      <button class="modal-close" onclick="closeModal('m-email')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="email-steps">
+        <strong style="font-size:12px;font-weight:700;display:block;margin-bottom:10px">⚡ Setup in 3 steps — free plan: 3 000 emails/month</strong>
+        <ol style="padding-left:18px;line-height:2.4;color:var(--muted)">
+          <li>Go to <a class="email-link" href="https://resend.com" target="_blank" style="font-weight:700">resend.com</a> → create a free account</li>
+          <li>Go to <strong style="color:var(--text)">API Keys</strong> → click <strong style="color:var(--text)">Create API Key</strong> → copy it</li>
+          <li>Paste the key below + add the owner's email → Save → Send test ✓</li>
+        </ol>
+      </div>
+      <div style="background:var(--blue-bg);border:1px solid rgba(37,80,176,.15);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:var(--blue)">
+        ℹ️ Emails will be sent <strong>from <code>onboarding@resend.dev</code></strong> (Resend's shared domain — free, no setup). To use your own domain as sender, verify it in Resend dashboard.
+      </div>
+      <div class="field">
+        <label>Resend API Key</label>
+        <input id="cfg-resend-key" placeholder="re_xxxxxxxxxxxxxxxxxxxx" style="font-family:var(--mono);font-size:13px"/>
+        <div style="font-size:11px;color:var(--muted);margin-top:5px">Starts with <code style="background:var(--surface2);padding:1px 5px;border-radius:4px">re_</code></div>
+      </div>
+      <div class="field">
+        <label>Owner email(s) to notify — comma separated</label>
+        <input id="cfg-resend-email" placeholder="owner@youragency.com, partner@youragency.com"/>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('m-email')">Cancel</button>
+      <button class="btn btn-danger btn-sm" onclick="clearEmailConfig()">Clear</button>
+      <button class="btn btn-ghost btn-sm" id="btn-test-email" onclick="testEmailConfig()" style="color:var(--blue);border-color:rgba(37,80,176,.4)">📧 Send test</button>
+      <button class="btn btn-primary" onclick="saveEmailConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// ▶ DATA MODEL
+// ══════════════════════════════════════════════════════════
+const USERS = [
+  {id:'owner1', name:'Owner 1',  role:'owner',    email:''},
+  {id:'owner2', name:'Owner 2',  role:'owner',    email:''},
+  {id:'emp1',   name:'Alex',     role:'employee', email:''},
+  {id:'emp2',   name:'Jordan',   role:'employee', email:''},
+  {id:'emp3',   name:'Casey',    role:'employee', email:''},
+];
+
+const CAT_ICO = {
+  'Cameras & Lenses':      '📷',
+  'Drones':                '🚁',
+  'Lights & Lighting Gear':'💡',
+  'Audio Equipment':       '🎙️',
+  'Stabilizers & Rigs':    '🎬',
+  'Accessories & Misc':    '🎒',
+};
+
+const SEED = [
+  {name:'Sony A7III Camera',         brand:'Sony',    cat:'Cameras & Lenses',    qty:2},
+  {name:'Canon EOS R6 Camera',       brand:'Canon',   cat:'Cameras & Lenses',    qty:1},
+  {name:'Canon 70D Camera',          brand:'Canon',   cat:'Cameras & Lenses',    qty:2},
+  {name:'Sony 24-70mm f/2.8 Lens',   brand:'Sony',    cat:'Cameras & Lenses',    qty:2},
+  {name:'Canon 50mm f/1.8 Lens',     brand:'Canon',   cat:'Cameras & Lenses',    qty:3},
+  {name:'Canon 70-200mm f/4 Lens',   brand:'Canon',   cat:'Cameras & Lenses',    qty:1},
+  {name:'DJI Mavic Pro Drone',        brand:'DJI',     cat:'Drones',              qty:1},
+  {name:'DJI Mini 3 Drone',           brand:'DJI',     cat:'Drones',              qty:2},
+  {name:'DJI Air 2S Drone',           brand:'DJI',     cat:'Drones',              qty:1},
+  {name:'LED Panel Light',            brand:'',        cat:'Lights & Lighting Gear',qty:4},
+  {name:'Softbox Light Kit',          brand:'',        cat:'Lights & Lighting Gear',qty:2},
+  {name:'Ring Light 18 inch',         brand:'',        cat:'Lights & Lighting Gear',qty:3},
+  {name:'Fresnel Spotlight',          brand:'',        cat:'Lights & Lighting Gear',qty:2},
+  {name:'Portable LED Wand',          brand:'',        cat:'Lights & Lighting Gear',qty:3},
+  {name:'Lavalier Mic Kit',           brand:'Rode',    cat:'Audio Equipment',     qty:4},
+  {name:'Rode Shotgun Mic',           brand:'Rode',    cat:'Audio Equipment',     qty:2},
+  {name:'Zoom H5 Audio Recorder',     brand:'Zoom',    cat:'Audio Equipment',     qty:2},
+  {name:'Wireless Mic System',        brand:'',        cat:'Audio Equipment',     qty:2},
+  {name:'DJI RS3 Gimbal',             brand:'DJI',     cat:'Stabilizers & Rigs',  qty:2},
+  {name:'Zhiyun Crane Gimbal',        brand:'Zhiyun',  cat:'Stabilizers & Rigs',  qty:1},
+  {name:'Shoulder Rig Kit',           brand:'',        cat:'Stabilizers & Rigs',  qty:2},
+  {name:'Tripod Heavy Duty',          brand:'',        cat:'Stabilizers & Rigs',  qty:3},
+  {name:'Mini Tabletop Tripod',       brand:'',        cat:'Stabilizers & Rigs',  qty:4},
+  {name:'Extra Camera Batteries',     brand:'',        cat:'Accessories & Misc',  qty:10},
+  {name:'SD Card 128GB',              brand:'',        cat:'Accessories & Misc',  qty:10},
+  {name:'ND Filter Set',              brand:'',        cat:'Accessories & Misc',  qty:4},
+  {name:'Camera Backpack',            brand:'',        cat:'Accessories & Misc',  qty:3},
+  {name:'Extension Cable 10m',        brand:'',        cat:'Accessories & Misc',  qty:5},
+  {name:'Power Strip',                brand:'',        cat:'Accessories & Misc',  qty:4},
+];
+
+// ─── localStorage helpers
+const LS = {
+  get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch{ return d; } },
+  set:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
+};
+
+function initData(){
+  if(!LS.get('gv_seeded',false)){
+    const gadgets = SEED.map((s,i)=>({
+      id:'g'+i, name:s.name, brand:s.brand||'', cat:s.cat, qty:s.qty,
+      checkedOut:0, usageCount:0, maintenance:false, damaged:false,
+    }));
+    LS.set('gv_gadgets', gadgets);
+
+    // ── Seed realistic past bookings ──
+    const dOff = n => { const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0]; };
+    const tOff = n => new Date(Date.now()+(n*24*60*60*1000)).toISOString();
+    const g = (name) => { const found=gadgets.find(x=>x.name.includes(name)); return found?{gid:found.id,name:found.name,brand:found.brand,cat:found.cat}:null; };
+
+    const pastBks = [
+      { id:'pb1', uid:'emp1', who:'Alex',   date:dOff(-42), timeOut:'09:00', timeIn:'18:00', notes:'Wedding shoot – Church & reception', items:[g('Sony A7III'),g('DJI RS3'),g('Lavalier')].filter(Boolean), status:'returned', outAt:tOff(-42), returnedAt:tOff(-41), actualCheckoutTime:'09:15', actualCheckinTime:'19:00', damaged:false, createdAt:tOff(-43) },
+      { id:'pb2', uid:'emp2', who:'Jordan', date:dOff(-38), timeOut:'08:00', timeIn:'17:00', notes:'Product shoot – studio', items:[g('Canon EOS R6'),g('LED Panel'),g('Softbox')].filter(Boolean), status:'returned', outAt:tOff(-38), returnedAt:tOff(-37), actualCheckoutTime:'08:00', actualCheckinTime:'16:45', damaged:false, createdAt:tOff(-39) },
+      { id:'pb3', uid:'emp3', who:'Casey',  date:dOff(-35), timeOut:'10:00', timeIn:'16:00', notes:'Aerial drone shoot – beach', items:[g('DJI Mavic'),g('DJI Mini')].filter(Boolean), status:'returned', outAt:tOff(-35), returnedAt:tOff(-34), actualCheckoutTime:'10:30', actualCheckinTime:'15:50', damaged:true, damageNotes:'Drone 1 – cracked propeller guard', createdAt:tOff(-36) },
+      { id:'pb4', uid:'emp1', who:'Alex',   date:dOff(-30), timeOut:'07:00', timeIn:'20:00', notes:'Corporate event – all day', items:[g('Canon 70D'),g('Rode Shotgun'),g('Tripod')].filter(Boolean), status:'returned', outAt:tOff(-30), returnedAt:tOff(-29), actualCheckoutTime:'07:00', actualCheckinTime:'20:30', damaged:false, createdAt:tOff(-31) },
+      { id:'pb5', uid:'emp2', who:'Jordan', date:dOff(-28), timeOut:'09:00', timeIn:'13:00', notes:'Headshots – half day', items:[g('Sony 24-70'),g('Ring Light'),g('Extra Camera')].filter(Boolean), status:'returned', outAt:tOff(-28), returnedAt:tOff(-28), actualCheckoutTime:'09:00', actualCheckinTime:'13:20', damaged:false, createdAt:tOff(-29) },
+      { id:'pb6', uid:'emp3', who:'Casey',  date:dOff(-24), timeOut:'08:00', timeIn:'19:00', notes:'Fashion editorial – rooftop', items:[g('Sony A7III'),g('Canon 50mm'),g('Portable LED')].filter(Boolean), status:'returned', outAt:tOff(-24), returnedAt:tOff(-23), actualCheckoutTime:'08:15', actualCheckinTime:'18:40', damaged:false, createdAt:tOff(-25) },
+      { id:'pb7', uid:'emp1', who:'Alex',   date:dOff(-20), timeOut:'09:00', timeIn:'17:00', notes:'Real estate video – villa', items:[g('DJI Air'),g('Zhiyun'),g('Zoom H5')].filter(Boolean), status:'returned', outAt:tOff(-20), returnedAt:tOff(-19), actualCheckoutTime:'09:00', actualCheckinTime:'17:30', damaged:false, createdAt:tOff(-21) },
+      { id:'pb8', uid:'emp2', who:'Jordan', date:dOff(-15), timeOut:'10:00', timeIn:'15:00', notes:'School event shoot', items:[g('Canon 70-200'),g('LED Panel'),g('Wireless Mic')].filter(Boolean), status:'returned', outAt:tOff(-15), returnedAt:tOff(-15), actualCheckoutTime:'10:00', actualCheckinTime:'15:10', damaged:false, createdAt:tOff(-16) },
+      { id:'pb9', uid:'emp3', who:'Casey',  date:dOff(-12), timeOut:'08:00', timeIn:'20:00', notes:'Music video – industrial location', items:[g('Sony A7III'),g('Shoulder Rig'),g('Fresnel')].filter(Boolean), status:'returned', outAt:tOff(-12), returnedAt:tOff(-11), actualCheckoutTime:'08:30', actualCheckinTime:'21:00', damaged:false, createdAt:tOff(-13) },
+      { id:'pb10', uid:'emp1', who:'Alex',  date:dOff(-8),  timeOut:'09:00', timeIn:'18:00', notes:'Travel documentary – day 1', items:[g('Canon EOS R6'),g('DJI RS3'),g('Lavalier')].filter(Boolean), status:'returned', outAt:tOff(-8), returnedAt:tOff(-7), actualCheckoutTime:'09:00', actualCheckinTime:'18:50', damaged:false, createdAt:tOff(-9) },
+      { id:'pb11', uid:'emp2', who:'Jordan', date:dOff(-5), timeOut:'07:30', timeIn:'14:00', notes:'Brand campaign – city streets', items:[g('Sony 24-70'),g('ND Filter'),g('Camera Backpack')].filter(Boolean), status:'returned', outAt:tOff(-5), returnedAt:tOff(-5), actualCheckoutTime:'07:30', actualCheckinTime:'14:20', damaged:false, createdAt:tOff(-6) },
+      { id:'pb12', uid:'emp3', who:'Casey',  date:dOff(-3), timeOut:'09:00', timeIn:'17:00', notes:'Interview series', items:[g('Rode Shotgun'),g('Softbox'),g('Zoom H5')].filter(Boolean), status:'returned', outAt:tOff(-3), returnedAt:tOff(-2), actualCheckoutTime:'09:00', actualCheckinTime:'17:30', damaged:false, createdAt:tOff(-4) },
+    ];
+
+    // Update usage counts on gadgets for seeded bookings
+    pastBks.forEach(b=>{
+      b.items.forEach(it=>{
+        const g=gadgets.find(x=>x.id===it.gid);
+        if(g){ g.usageCount+=1; if(b.damaged) g.damaged=true; }
+      });
+    });
+
+    // Seed log from past bookings
+    const seedLog = [];
+    pastBks.forEach(b=>{
+      seedLog.push({ id:'sl'+b.id+'o', uid:b.uid, who:b.who, action:'Checked out', gadgets:b.items.map(i=>i.name), ts:b.outAt, date:b.date, time:b.actualCheckoutTime });
+      seedLog.push({ id:'sl'+b.id+'b', uid:b.uid, who:b.who, action:'Booking created', gadgets:b.items.map(i=>i.name), ts:b.createdAt, date:b.date });
+      if(b.returnedAt) seedLog.push({ id:'sl'+b.id+'i', uid:b.uid, who:b.who, action:b.damaged?'Checked in — DAMAGED':'Checked in', gadgets:b.items.map(i=>i.name), ts:b.returnedAt, date:b.date, time:b.actualCheckinTime, damaged:b.damaged, dmgNotes:b.damageNotes||'' });
+    });
+    seedLog.sort((a,b)=>b.ts.localeCompare(a.ts));
+
+    LS.set('gv_gadgets', gadgets);
+    LS.set('gv_bookings', pastBks);
+    LS.set('gv_log', seedLog);
+    LS.set('gv_seeded', true);
+  }
+}
+
+function G()  { return LS.get('gv_gadgets',[]); }
+function B()  { return LS.get('gv_bookings',[]); }
+function LOG(){ return LS.get('gv_log',[]); }
+function SG(v){ LS.set('gv_gadgets',v); }
+function SB(v){ LS.set('gv_bookings',v); }
+function SL(v){ LS.set('gv_log',v); }
+
+function addLog(action, gadgetNames, extra={}){
+  const log = LOG();
+  log.unshift({ id:'l'+Date.now(), uid:ME.id, who:ME.name, action, gadgets:gadgetNames, ts:new Date().toISOString(), ...extra });
+  SL(log.slice(0,500));
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ EMAIL — Resend API (free, 3 000 emails/month)
+// ══════════════════════════════════════════════════════════
+function getEmailCfg(){
+  return LS.get('gv_email_cfg', { apiKey:'', ownerEmail:'' });
+}
+function isEmailConfigured(){
+  const c=getEmailCfg(); return !!(c.apiKey && c.ownerEmail);
+}
+function openEmailConfig(){
+  const c=getEmailCfg();
+  document.getElementById('cfg-resend-key').value   = c.apiKey||'';
+  document.getElementById('cfg-resend-email').value = c.ownerEmail||'';
+  openModal('m-email');
+}
+function clearEmailConfig(){
+  if(!confirm('Clear email configuration?')) return;
+  LS.set('gv_email_cfg',{});
+  closeModal('m-email');
+  updateEmailStatusUI();
+  toast('Email config cleared','info');
+}
+function saveEmailConfig(){
+  const apiKey     = document.getElementById('cfg-resend-key').value.trim();
+  const ownerEmail = document.getElementById('cfg-resend-email').value.trim();
+  if(!apiKey||!ownerEmail){ toast('Fill in both fields','error'); return; }
+  LS.set('gv_email_cfg',{ apiKey, ownerEmail });
+  closeModal('m-email');
+  updateEmailStatusUI();
+  toast('Saved! Click "Send test" to verify.','success');
+}
+function updateEmailStatusUI(){
+  const ok=isEmailConfigured();
+  const banner=document.getElementById('email-setup-banner');
+  if(banner) banner.style.display=ok?'none':'flex';
+  const el=document.getElementById('sb-email-status');
+  if(el) el.innerHTML=ok
+    ?'<span class="sb-email-status email-ok">✉ Email active</span>'
+    :'<span class="sb-email-status email-bad">⚠ Email not set</span>';
+}
+function initEmailJS(){ /* no-op */ }
+
+function buildEmailHtml(params){
+  const now=new Date();
+  const ts=now.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const gadgets=Array.isArray(params.gadgets)?params.gadgets:[];
+  const rows=[
+    ['👤 Employee', params.employee||'—'],
+    ['⚡ Action',   params.action||'—'],
+    ['📅 Shoot Date',params.date||'—'],
+    ['📤 Check-out', params.checkoutTime||'—'],
+    ['📥 Check-in',  params.checkinTime||'—'],
+    ['📝 Notes',     params.notes||'—'],
+    ['🕐 Sent at',   ts],
+  ].map(([k,v])=>`<tr><td style="padding:8px 12px;color:#857f72;font-size:13px;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:8px 12px;font-size:13px;font-weight:600">${v}</td></tr>`).join('');
+  const gList=gadgets.map(g=>`<span style="display:inline-block;background:#fde0d4;color:#c94f24;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;margin:2px">${g}</span>`).join(' ');
+  return `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;margin:0;background:#f4f1ec">
+  <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.1)">
+    <div style="background:#18160f;padding:20px 24px;display:flex;align-items:center;gap:12px">
+      <span style="font-size:22px;font-weight:800;color:#fff">Gear<span style="color:#c94f24">Vault</span></span>
+      <span style="font-size:11px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:2px;margin-top:3px">Agency Inventory</span>
+    </div>
+    <div style="padding:20px 24px 8px">
+      <div style="font-size:20px;font-weight:800;color:#c94f24;margin-bottom:4px">${params.action||'Notification'}</div>
+      <div style="font-size:13px;color:#857f72">GearVault automated notification</div>
+    </div>
+    <table width="100%" style="border-collapse:collapse;margin:8px 0">${rows}</table>
+    <div style="padding:12px 24px 8px"><div style="font-size:12px;color:#857f72;margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">🎒 Gadgets</div>${gList||'—'}</div>
+    <div style="padding:16px 24px;background:#f4f1ec;margin-top:12px;font-size:11px;color:#857f72;text-align:center">GearVault · Agency Inventory System</div>
+  </div></body></html>`;
+}
+
+async function sendOwnerEmail(params){
+  const cfg=getEmailCfg();
+  if(!isEmailConfigured()){ console.log('[GearVault] Email not configured'); return; }
+  try {
+    const res=await fetch('https://api.resend.com/emails',{
+      method:'POST',
+      headers:{ 'Authorization':'Bearer '+cfg.apiKey, 'Content-Type':'application/json' },
+      body:JSON.stringify({
+        from: 'GearVault <onboarding@resend.dev>',
+        to:   cfg.ownerEmail.split(',').map(e=>e.trim()).filter(Boolean),
+        subject: `GearVault: ${params.action||'Notification'} — ${params.employee||''}`,
+        html: buildEmailHtml(params),
+      })
+    });
+    const data=await res.json();
+    if(res.ok){ toast('Owner notified via email ✓','success'); }
+    else {
+      console.error('[GearVault Email] Resend error:',data);
+      toast(`Email failed: ${data.message||data.name||'Check API key'}`,'error');
+    }
+  } catch(err){
+    console.error('[GearVault Email] Network:',err);
+    toast('Email failed — network error','error');
+  }
+}
+
+async function testEmailConfig(){
+  const key=document.getElementById('cfg-resend-key').value.trim();
+  const email=document.getElementById('cfg-resend-email').value.trim();
+  if(!key||!email){ toast('Fill in both fields first','error'); return; }
+  LS.set('gv_email_cfg',{ apiKey:key, ownerEmail:email });
+  updateEmailStatusUI();
+  const btn=document.getElementById('btn-test-email');
+  if(btn){ btn.textContent='⏳ Sending…'; btn.disabled=true; }
+  await sendOwnerEmail({ employee:'GearVault (Test)', action:'✅ Test Email', date:new Date().toLocaleDateString(), gadgets:['Sony A7III Camera','DJI RS3 Gimbal'], notes:'Email is working correctly!' });
+  if(btn){ btn.textContent='📧 Send test'; btn.disabled=false; }
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ AUTH / ROLE PICKER
+// ══════════════════════════════════════════════════════════
+let ME = null;
+let selId = null;
+
+function buildPicker(){
+  const owners = USERS.filter(u=>u.role==='owner');
+  const emps   = USERS.filter(u=>u.role==='employee');
+  document.getElementById('owner-grid').innerHTML = owners.map(u=>personCard(u)).join('');
+  document.getElementById('emp-grid').innerHTML   = emps.map(u=>personCard(u)).join('');
+  const saved = LS.get('gv_last_user', null);
+  if(saved){ selectPerson(saved, false); }
+  updateEmailStatusUI();
+}
+
+function personCard(u){
+  return `<div class="rp-person" id="pc-${u.id}" onclick="selectPerson('${u.id}')">
+    <div class="rp-person-name">${u.name}</div>
+    <div class="rp-person-role">${u.role.charAt(0).toUpperCase()+u.role.slice(1)}</div>
+    <span class="rp-person-badge ${u.role==='owner'?'badge-owner':'badge-emp'}">${u.role==='owner'?'Owner':'Emp'}</span>
+  </div>`;
+}
+
+function selectPerson(id, save=true){
+  document.querySelectorAll('.rp-person').forEach(el=>el.classList.remove('selected'));
+  const el = document.getElementById('pc-'+id);
+  if(el) el.classList.add('selected');
+  selId = id;
+  document.getElementById('btn-enter').disabled = false;
+  document.getElementById('btn-enter').textContent = 'Enter as ' + (USERS.find(u=>u.id===id)?.name||id) + ' →';
+  if(save) LS.set('gv_last_user', id);
+}
+
+function enterApp(){
+  if(!selId) return;
+  ME = USERS.find(u=>u.id===selId);
+  document.getElementById('role-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  buildAppUI();
+}
+
+function switchUser(){
+  ME = null; selId = null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('role-screen').style.display='flex';
+  document.getElementById('btn-enter').disabled=true;
+  document.getElementById('btn-enter').textContent='Select a profile to continue →';
+  document.querySelectorAll('.rp-person').forEach(el=>el.classList.remove('selected'));
+  buildPicker();
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ APP SHELL
+// ══════════════════════════════════════════════════════════
+let CUR_PAGE = 'inventory';
+let INV_FILTER = 'All';
+let SEL = {}; // {gid: qty}
+let CO_BK_ID = null;
+let CI_BK_ID = null;
+
+function buildAppUI(){
+  document.getElementById('sb-name').textContent = ME.name;
+  document.getElementById('sb-role').textContent = ME.role==='owner' ? 'Owner' : 'Employee';
+  updateEmailStatusUI();
+
+  const isOwner = ME.role==='owner';
+  document.getElementById('fab-add').style.display = isOwner ? 'flex' : 'none';
+  document.getElementById('btn-book-sel').style.display = isOwner ? 'none' : '';
+
+  const pages = isOwner
+    ? [{id:'inventory',ico:'📦',lbl:'Inventory'},{id:'bookings',ico:'📅',lbl:'All Bookings'},{id:'who',ico:'👤',lbl:'Who Has What'},{id:'owners',ico:'📊',lbl:'Owner Overview'},{id:'log',ico:'📋',lbl:'Activity Log'}]
+    : [{id:'inventory',ico:'📦',lbl:'Inventory'},{id:'bookings',ico:'📅',lbl:'My Bookings'},{id:'log',ico:'📋',lbl:'Activity Log'}];
+
+  document.getElementById('nav').innerHTML = pages.map(p=>
+    `<div class="nav-item ${p.id===CUR_PAGE?'active':''}" onclick="goPage('${p.id}')">
+       <span class="nav-ico">${p.ico}</span>${p.lbl}
+     </div>`).join('');
+
+  if(isOwner){
+    document.getElementById('bk-title').textContent='All Bookings';
+    document.getElementById('bk-sub').textContent='Agency-wide shoot schedule';
+  } else {
+    document.getElementById('bk-title').textContent='My Bookings';
+    document.getElementById('bk-sub').textContent='Your upcoming & past shoots';
+  }
+
+  SEL={};
+  goPage('inventory');
+}
+
+function goPage(id){
+  CUR_PAGE=id;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    n.classList.toggle('active', n.getAttribute('onclick')===`goPage('${id}')`);
+  });
+  closeSB();
+  if(id==='inventory') renderInv();
+  if(id==='bookings')  renderBookings();
+  if(id==='log')       renderLog();
+  if(id==='who')       renderWho();
+  if(id==='owners')    renderOwners();
+}
+
+function toggleSB(){ document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sb-overlay').classList.toggle('open'); }
+function closeSB() { document.getElementById('sidebar').classList.remove('open');  document.getElementById('sb-overlay').classList.remove('open'); }
+
+// ══════════════════════════════════════════════════════════
+// ▶ INVENTORY
+// ══════════════════════════════════════════════════════════
+function avail(g){ return g.qty - g.checkedOut; }
+
+function renderInv(){
+  const gadgets = G();
+  const search  = (document.getElementById('inv-search')?.value||'').toLowerCase();
+  const isOwner = ME.role==='owner';
+
+  const total   = gadgets.reduce((a,g)=>a+g.qty,0);
+  const out     = gadgets.reduce((a,g)=>a+g.checkedOut,0);
+  const avlbl   = total-out;
+  const maint   = gadgets.filter(g=>g.maintenance).length;
+  const damaged = gadgets.filter(g=>g.damaged).length;
+  document.getElementById('inv-stats').innerHTML=`
+    <div class="stat"><div class="stat-val c-accent">${gadgets.length}</div><div class="stat-lbl">Gadget types</div></div>
+    <div class="stat"><div class="stat-val">${total}</div><div class="stat-lbl">Total units</div></div>
+    <div class="stat clickable" onclick="showQuickPanel('available')" title="Click to view"><div class="stat-val c-green">${avlbl}</div><div class="stat-lbl">Available ↗</div></div>
+    <div class="stat clickable" onclick="showQuickPanel('out')" title="Click to view"><div class="stat-val c-red">${out}</div><div class="stat-lbl">Checked out ↗</div></div>
+    <div class="stat clickable" onclick="showQuickPanel('maintenance')" title="Click to view"><div class="stat-val c-amber">${maint}</div><div class="stat-lbl">Maintenance ↗</div></div>
+    ${damaged?`<div class="stat clickable" onclick="showQuickPanel('damaged')" title="Click to view"><div class="stat-val c-red">${damaged}</div><div class="stat-lbl">Damaged ↗</div></div>`:''}
+  `;
+  document.getElementById('inv-count').textContent = gadgets.length;
+
+  const cats = ['All',...Object.keys(CAT_ICO)];
+  document.getElementById('inv-filters').innerHTML = cats.map(c=>`
+    <div class="pill ${INV_FILTER===c?'on':''}" onclick="setFilter('${c}')">${c==='All'?'All':(CAT_ICO[c]+' '+c.split(' & ')[0].split(' ')[0])}</div>`).join('');
+
+  let list = gadgets.filter(g=>{
+    if(INV_FILTER!=='All' && g.cat!==INV_FILTER) return false;
+    const q = search;
+    if(q && !g.name.toLowerCase().includes(q) && !(g.brand||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if(!list.length){ document.getElementById('inv-body').innerHTML=`<div class="empty"><div class="empty-ico">📦</div><div class="empty-txt">No gadgets found</div></div>`; return; }
+
+  const groups={};
+  list.forEach(g=>{ if(!groups[g.cat])groups[g.cat]=[]; groups[g.cat].push(g); });
+
+  let html='';
+  for(const cat of Object.keys(CAT_ICO)){
+    if(!groups[cat]) continue;
+    html+=`<div class="sec-head">${CAT_ICO[cat]} ${cat} <span style="margin-left:auto;font-weight:500">${groups[cat].length} items</span></div>`;
+    html+=`<div class="gadget-grid">`;
+    for(const g of groups[cat]){
+      const av = avail(g);
+      const isSel = !!(SEL[g.id]); const selQty = SEL[g.id]||0;
+      let bClass='b-avail', bLbl='Available';
+      if(g.maintenance){bClass='b-maint';bLbl='Maintenance';}
+      else if(av<=0){bClass='b-out';bLbl='All Out';}
+      else if(av<g.qty){bClass='b-partial';bLbl='Partial';}
+
+      html+=`<div class="g-card ${g.maintenance?'maintenance':''}">
+        ${av===1&&!g.maintenance?'<div class="low-tag">⚠ Low</div>':''}
+        <div class="g-cat">${CAT_ICO[g.cat]||''} ${g.cat}</div>
+        ${g.brand?`<div class="g-brand">${g.brand}</div>`:''}
+        <div class="g-name">${g.name}</div>
+        <div class="g-qty">Total <strong>${g.qty}</strong> · Out <strong>${g.checkedOut}</strong> · Available <strong>${av}</strong></div>
+        ${g.damaged?'<div class="badge b-damaged" style="margin-bottom:8px">⚠ Damaged</div>':''}
+        ${g.usageCount?`<div class="usage-tag">Used ${g.usageCount}× total</div>`:''}
+        <div class="g-footer"><span class="badge ${bClass}">${bLbl}</span></div>
+        ${!isOwner?`<div class="g-actions" style="display:flex;align-items:center;gap:8px">
+          ${isSel?`<div class="qty-row">
+            <button class="qty-btn" onclick="adjSel('${g.id}',-1)" ${selQty<=1?'disabled':''}>−</button>
+            <span class="qty-val">${selQty}</span>
+            <button class="qty-btn" onclick="adjSel('${g.id}',1)" ${selQty>=av?'disabled':''}>+</button>
+          </div>`:''}
+          <button class="btn btn-sm ${isSel?'btn-primary':'btn-ghost'}" onclick="toggleSel('${g.id}',${!isSel})" ${av<=0&&!isSel?'disabled':''}>
+            ${isSel?'✓ Selected':'+ Select'}
+          </button>
+        </div>`:`<div class="g-actions">
+          <button class="btn btn-ghost btn-sm" onclick="openEditGadget('${g.id}')">Edit</button>
+          ${g.maintenance
+            ?`<button class="btn btn-success btn-sm" onclick="setMaint('${g.id}',false)">Restore</button>`
+            :`<button class="btn btn-amber btn-sm" onclick="setMaint('${g.id}',true)">Maintenance</button>`}
+        </div>`}
+      </div>`;
+    }
+    html+='</div>';
+  }
+  document.getElementById('inv-body').innerHTML=html;
+}
+
+
+// ══════════════════════════════════════════════════════════
+// ▶ QUICK VIEW PANELS (clickable stat cards)
+// ══════════════════════════════════════════════════════════
+let QUICK_OPEN = null;
+function showQuickPanel(type){
+  const wrap = document.getElementById('inv-quick-panel');
+  if(!wrap) return;
+  if(QUICK_OPEN===type){ wrap.style.display='none'; QUICK_OPEN=null; return; }
+  QUICK_OPEN=type;
+
+  const gadgets = G();
+  const bookings = B();
+  const labels = {available:'✅ Available Items',out:'🔴 Currently Checked Out',maintenance:'🔧 Under Maintenance',damaged:'⚠ Damaged Items'};
+
+  let rows='';
+  if(type==='available'){
+    gadgets.filter(g=>avail(g)>0&&!g.maintenance).forEach(g=>{
+      rows+=`<div class="qp-item"><span>${CAT_ICO[g.cat]||''} <strong>${g.name}</strong>${g.brand?' · '+g.brand:''}</span><span class="badge b-avail">${avail(g)} avail</span></div>`;
+    });
+  } else if(type==='out'){
+    const outBks = bookings.filter(b=>b.status==='out');
+    if(!outBks.length){ rows='<div style="color:var(--muted);font-size:13px;padding:8px 0">Nothing currently checked out.</div>'; }
+    else outBks.forEach(b=>{
+      const dt = b.checkoutDatetime||b.actualCheckoutTime||'—';
+      rows+=`<div class="qp-item" style="flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0">
+        <div style="display:flex;align-items:center;gap:8px;width:100%">
+          <strong>${b.who}</strong>
+          <span class="badge b-out" style="font-size:10px">OUT</span>
+          <span style="margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono)">${dt}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${b.items.map(i=>`<span class="badge b-maint" style="font-size:10px">${CAT_ICO[i.cat]||''}${i.qty>1?' ×'+i.qty:''} ${i.name}</span>`).join('')}</div>
+        <button class="btn btn-sm btn-checkin" onclick="openCheckin('${b.id}')" style="font-size:11px;padding:4px 10px">📥 Check in</button>
+      </div>`;
+    });
+  } else if(type==='maintenance'){
+    gadgets.filter(g=>g.maintenance).forEach(g=>{
+      rows+=`<div class="qp-item"><span>${CAT_ICO[g.cat]||''} <strong>${g.name}</strong></span><button class="btn btn-success btn-sm" onclick="setMaint('${g.id}',false);showQuickPanel('maintenance')">Restore</button></div>`;
+    });
+    if(!rows) rows='<div style="color:var(--muted);font-size:13px;padding:8px 0">No items under maintenance.</div>';
+  } else if(type==='damaged'){
+    gadgets.filter(g=>g.damaged).forEach(g=>{
+      rows+=`<div class="qp-item"><span>${CAT_ICO[g.cat]||''} <strong>${g.name}</strong></span><span class="badge b-damaged">⚠ Damaged</span></div>`;
+    });
+  }
+
+  wrap.innerHTML=`<div class="quick-panel">
+    <div class="quick-panel-head">
+      <span class="quick-panel-title">${labels[type]||type}</span>
+      <button class="quick-panel-close" onclick="showQuickPanel(null)">×</button>
+    </div>
+    <div class="quick-panel-body">${rows||'<div style="color:var(--muted);padding:8px 0">Nothing to show.</div>'}</div>
+  </div>`;
+  wrap.style.display='block';
+}
+
+function setFilter(c){ INV_FILTER=c; renderInv(); }
+function toggleSel(id, add, qty=1){
+  if(add){ SEL[id] = Math.max(1, qty); }
+  else { delete SEL[id]; }
+  updateSelCount();
+  renderInv();
+}
+function adjSel(id, delta){
+  if(!SEL[id]) SEL[id]=1;
+  const gadget = G().find(g=>g.id===id);
+  const maxQ = gadget ? avail(gadget) : 1;
+  SEL[id] = Math.min(maxQ, Math.max(1, (SEL[id]||1)+delta));
+  updateSelCount();
+  renderInv();
+}
+function updateSelCount(){
+  const el=document.getElementById('sel-count');
+  if(el) el.textContent=selCount();
+}
+function selIds(){ return Object.keys(SEL).filter(k=>SEL[k]>0); }
+function selCount(){ return selIds().length; }
+
+// ══════════════════════════════════════════════════════════
+// ▶ ADD / EDIT / DELETE GADGET
+// ══════════════════════════════════════════════════════════
+function openAddGadget(){
+  document.getElementById('ag-name').value='';
+  document.getElementById('ag-brand').value='';
+  document.getElementById('ag-qty').value='1';
+  openModal('m-add');
+}
+
+function saveNewGadget(){
+  const name  = document.getElementById('ag-name').value.trim();
+  const brand = document.getElementById('ag-brand').value.trim();
+  const cat   = document.getElementById('ag-cat').value;
+  const qty   = parseInt(document.getElementById('ag-qty').value)||1;
+  if(!name){ toast('Enter a gadget name','error'); return; }
+  const gadgets=G();
+  gadgets.push({ id:'g'+Date.now(), name, brand, cat, qty, checkedOut:0, usageCount:0, maintenance:false, damaged:false });
+  SG(gadgets);
+  closeModal('m-add');
+  renderInv();
+  // update owner table
+  if(CUR_PAGE==='owners') renderOwners();
+  toast(`"${name}" added to inventory`,'success');
+}
+
+function openEditGadget(id){
+  const g=G().find(x=>x.id===id); if(!g) return;
+  document.getElementById('eg-id').value   = id;
+  document.getElementById('eg-name').value = g.name;
+  document.getElementById('eg-brand').value= g.brand||'';
+  document.getElementById('eg-cat').value  = g.cat;
+  document.getElementById('eg-qty').value  = g.qty;
+  openModal('m-edit');
+}
+
+function updateGadget(){
+  const id=document.getElementById('eg-id').value;
+  const gadgets=G(); const i=gadgets.findIndex(g=>g.id===id); if(i<0) return;
+  gadgets[i].name  = document.getElementById('eg-name').value.trim();
+  gadgets[i].brand = document.getElementById('eg-brand').value.trim();
+  gadgets[i].cat   = document.getElementById('eg-cat').value;
+  gadgets[i].qty   = parseInt(document.getElementById('eg-qty').value)||1;
+  SG(gadgets);
+  closeModal('m-edit');
+  renderInv();
+  if(CUR_PAGE==='owners') renderOwners();
+  toast('Gadget updated','success');
+}
+
+function deleteGadget(){
+  if(!confirm('Delete this gadget permanently?')) return;
+  const id=document.getElementById('eg-id').value;
+  SG(G().filter(g=>g.id!==id));
+  closeModal('m-edit'); renderInv();
+  if(CUR_PAGE==='owners') renderOwners();
+  toast('Gadget deleted','info');
+}
+
+function setMaint(id, on){
+  const gadgets=G(); const g=gadgets.find(x=>x.id===id); if(!g) return;
+  g.maintenance=on; SG(gadgets); renderInv();
+  toast(on?'Marked as maintenance':'Restored to active','info');
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ BOOKING
+// ══════════════════════════════════════════════════════════
+function openBookingModal(){
+  document.getElementById('bk-date').value='';
+  document.getElementById('bk-time-out').value='09:00';
+  document.getElementById('bk-time-in').value='18:00';
+  document.getElementById('bk-notes').value='';
+  document.getElementById('bk-gadget-list').innerHTML='<div style="color:var(--muted);font-size:13px">Pick a date first</div>';
+  document.getElementById('bk-conflict').style.display='none';
+  openModal('m-book');
+}
+
+function refreshBkGadgets(){
+  const date = document.getElementById('bk-date').value;
+  if(!date){ document.getElementById('bk-gadget-list').innerHTML='<div style="color:var(--muted);font-size:13px">Pick a date first</div>'; return; }
+
+  const gadgets  = G().filter(g=>!g.maintenance);
+  const bookings = B().filter(b=>b.date===date && b.status!=='cancelled');
+
+  const bookedMap={};
+  bookings.forEach(bk=>bk.items.forEach(it=>{ bookedMap[it.gid]=(bookedMap[it.gid]||0)+1; }));
+
+  const groups={};
+  gadgets.forEach(g=>{ if(!groups[g.cat])groups[g.cat]=[]; groups[g.cat].push(g); });
+
+  let html='';
+  for(const cat of Object.keys(CAT_ICO)){
+    if(!groups[cat]) continue;
+    html+=`<div style="margin-bottom:14px"><div class="bk-g-item" style="cursor:default;background:transparent;border-color:transparent;padding:4px 0"><span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px">${CAT_ICO[cat]} ${cat}</span></div>`;
+    for(const g of groups[cat]){
+      const onDate = bookedMap[g.id]||0;
+      const av = g.qty - g.checkedOut - onDate;
+      const sel = !!(SEL[g.id]);
+      const disabled = av<=0 && !sel;
+      const curQty = SEL[g.id]||0;
+      html+=`<div class="bk-g-item ${sel?'sel':''} ${disabled?'disabled':''}" style="cursor:default;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;cursor:${disabled?'not-allowed':'pointer'}" onclick="${disabled?'':'toggleSel(`'+g.id+'`,'+(!sel)+');refreshBkGadgets()'}">
+          <span style="font-size:15px">${sel?'☑':'☐'}</span>
+          <span>
+            ${g.brand?`<div class="bk-g-brand">${g.brand}</div>`:''}
+            <div class="bk-g-name">${g.name}</div>
+            <div class="bk-g-avail">${av>0?av+' avail':'Unavailable'}</div>
+          </span>
+        </div>
+        ${sel?`<div class="qty-row" onclick="event.stopPropagation()">
+          <button class="qty-btn" onclick="adjBkQty('${g.id}',-1,${av})" ${curQty<=1?'disabled':''}>−</button>
+          <span class="qty-val">${curQty}</span>
+          <button class="qty-btn" onclick="adjBkQty('${g.id}',1,${av})" ${curQty>=av?'disabled':''}>+</button>
+        </div>`:'<span style="min-width:88px"></span>'}
+      </div>`;
+    }
+    html+='</div>';
+  }
+  document.getElementById('bk-gadget-list').innerHTML=html;
+  const selSummary = selIds().map(id=>{ const g=G().find(x=>x.id===id); return g?`${g.name}${SEL[id]>1?' ×'+SEL[id]:''}`:id; });
+  const summEl = document.getElementById('bk-sel-summary');
+  if(summEl) summEl.textContent = selSummary.length ? selSummary.length+' item'+(selSummary.length>1?'s':'')+' selected' : '';
+}
+
+
+// ══════════════════════════════════════════════════════════
+// ▶ BOOKING QTY ADJUST
+// ══════════════════════════════════════════════════════════
+function adjBkQty(id, delta, maxAvail){
+  if(!SEL[id]) SEL[id]=1;
+  SEL[id] = Math.min(maxAvail, Math.max(1, SEL[id]+delta));
+  refreshBkGadgets();
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ AI GEAR SUGGESTIONS (Claude API)
+// ══════════════════════════════════════════════════════════
+async function aiSuggestGear(){
+  const desc  = document.getElementById('bk-ai-desc').value.trim();
+  if(!desc){ toast('Describe your shoot first','error'); return; }
+  const btn   = document.getElementById('btn-ai-suggest');
+  const chips = document.getElementById('bk-ai-chips');
+  btn.textContent='⏳ Thinking…'; btn.disabled=true;
+  chips.innerHTML='<span style="font-size:12px;color:var(--muted)">Getting suggestions…</span>';
+
+  const gadgetList = G().map(g=>`${g.name} (${g.cat}, ${avail(g)} avail)`).join('\n');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:600,
+        system:`You are a photography/videography gear assistant for an agency. Given a shoot description and available inventory, suggest the most relevant gear items. Return ONLY a JSON array of gadget names (exact names from the list) with a recommended quantity, like: [{"name":"Sony A7III Camera","qty":1},{"name":"Lavalier Mic Kit","qty":2}]. Max 8 items. Only suggest items that have availability > 0. Be practical and realistic.`,
+        messages:[{ role:'user', content:`Shoot: "${desc}"\n\nAvailable inventory:\n${gadgetList}\n\nReturn JSON array only, no explanation.` }]
+      })
+    });
+    const data = await res.json();
+    const raw  = data.content?.[0]?.text||'[]';
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const suggestions = JSON.parse(clean);
+
+    if(!suggestions.length){ chips.innerHTML='<span style="font-size:12px;color:var(--muted)">No specific suggestions — pick from the list below.</span>'; }
+    else {
+      chips.innerHTML = suggestions.map(s=>`
+        <div class="ai-chip" onclick="applyAiSuggestion('${s.name.replace(/'/g,"\\'")}',${s.qty||1},this)">
+          ${s.name} ${s.qty>1?'×'+s.qty:''}
+        </div>`).join('');
+    }
+  } catch(e){
+    chips.innerHTML='<span style="font-size:12px;color:var(--red)">Suggestion failed — pick manually below.</span>';
+    console.error('AI suggest error:',e);
+  }
+  btn.textContent='✨ Suggest'; btn.disabled=false;
+}
+
+function applyAiSuggestion(name, qty, el){
+  const gadget = G().find(g=>g.name===name);
+  if(!gadget){ toast('Gadget not found in inventory','error'); return; }
+  const av = avail(gadget);
+  if(av<=0){ toast(`${name} is unavailable`,'error'); return; }
+  const actualQty = Math.min(qty, av);
+  SEL[gadget.id] = actualQty;
+  el.classList.toggle('applied');
+  if(el.classList.contains('applied')){
+    el.textContent = '✓ '+name+(actualQty>1?' ×'+actualQty:'');
+  } else {
+    delete SEL[gadget.id];
+    el.textContent = name+(qty>1?' ×'+qty:'');
+  }
+  refreshBkGadgets();
+}
+
+function submitBooking(){
+  const date     = document.getElementById('bk-date').value;
+  const timeOut  = document.getElementById('bk-time-out').value;
+  const timeIn   = document.getElementById('bk-time-in').value;
+  const notes    = document.getElementById('bk-notes').value;
+  if(!date){ toast('Pick a shoot date','error'); return; }
+  if(!selCount()){ toast('Select at least one gadget','error'); return; }
+
+  const gadgets=G();
+  const items = selIds().map(id=>{
+    const g=gadgets.find(x=>x.id===id);
+    return { gid:id, name:g.name, brand:g.brand||'', cat:g.cat, qty:SEL[id]||1 };
+  });
+
+  const bk={
+    id:'b'+Date.now(),
+    uid:ME.id, who:ME.name,
+    date, timeOut, timeIn, notes, items,
+    status:'booked',
+    createdAt:new Date().toISOString(),
+  };
+  const bs=B(); bs.unshift(bk); SB(bs);
+  addLog('Booking created', items.map(i=>i.name), { date, notes });
+
+  SEL={};
+  closeModal('m-book');
+  toast('Booking confirmed!','success');
+  sendOwnerEmail({ employee:ME.name, action:'New Booking', date, checkoutTime:timeOut, checkinTime:timeIn, gadgets:items.map(i=>i.name), notes });
+  renderInv();
+  if(CUR_PAGE==='bookings') renderBookings();
+  if(CUR_PAGE==='owners')   renderOwners();
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ CHECKOUT
+// ══════════════════════════════════════════════════════════
+function openCheckout(bkId){
+  CO_BK_ID=bkId;
+  const bk=B().find(x=>x.id===bkId); if(!bk) return;
+  document.getElementById('co-items').innerHTML = bk.items.map(i=>`
+    <div class="ci-item">${CAT_ICO[i.cat]||'📦'} ${i.brand?`<span style="font-size:10px;color:var(--accent);font-weight:700;text-transform:uppercase">${i.brand}</span> `:''}${i.name} <span class="badge b-out">→ Out</span></div>`).join('');
+
+  // Auto-fill with current real time
+  const now  = new Date();
+  const hh   = String(now.getHours()).padStart(2,'0');
+  const mm   = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('co-actual-time').value = `${hh}:${mm}`;
+
+  // Show live datetime stamp
+  const dateStr = now.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const timeStr = now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('co-datetime-display').innerHTML =
+    `<span style="font-size:11px;color:var(--muted)">Checkout recorded at</span><br>
+     <span style="font-size:18px;font-weight:800;font-family:var(--mono);color:var(--text);letter-spacing:-0.5px">${timeStr}</span>
+     <span style="font-size:12px;color:var(--muted);margin-left:8px">${dateStr}</span>`;
+
+  // Tick every second while modal is open
+  clearInterval(window._coClockTimer);
+  window._coClockTimer = setInterval(()=>{
+    const t = new Date();
+    const ts = t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const el = document.getElementById('co-datetime-display');
+    if(el) el.querySelector('span:nth-child(2)').textContent = ts;
+    else clearInterval(window._coClockTimer);
+  }, 1000);
+
+  openModal('m-checkout');
+}
+
+function closeCheckoutModal(){
+  clearInterval(window._coClockTimer);
+  closeModal('m-checkout');
+}
+
+function submitCheckout(){
+  const bks=B(); const bk=bks.find(x=>x.id===CO_BK_ID); if(!bk) return;
+  const now        = new Date();
+  const actualTime = document.getElementById('co-actual-time').value ||
+                     `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  bk.status='out';
+  bk.outAt=now.toISOString();
+  bk.actualCheckoutTime = actualTime;
+  bk.checkoutDatetime   = now.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  SB(bks);
+
+  const gadgets=G();
+  bk.items.forEach(it=>{
+    const g=gadgets.find(x=>x.id===it.gid);
+    if(g){ g.checkedOut+=1; g.usageCount+=1; }
+  });
+  SG(gadgets);
+  addLog('Checked out', bk.items.map(i=>i.name), { date:bk.date, time:actualTime });
+
+  clearInterval(window._coClockTimer);
+  closeModal('m-checkout');
+  toast(`Checked out at ${actualTime} ✓`,'success');
+  sendOwnerEmail({ employee:ME.name, action:'Check-out', date:bk.date, checkoutTime:bk.checkoutDatetime, checkinTime:bk.timeIn, gadgets:bk.items.map(i=>i.name), notes:bk.notes });
+  renderBookings(); renderInv();
+  if(CUR_PAGE==='owners') renderOwners();
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ CHECKIN
+// ══════════════════════════════════════════════════════════
+function openCheckin(bkId){
+  CI_BK_ID=bkId;
+  const bk=B().find(x=>x.id===bkId); if(!bk) return;
+  document.getElementById('ci-items').innerHTML = bk.items.map(i=>`
+    <div class="ci-item">${CAT_ICO[i.cat]||'📦'} ${i.brand?`<span style="font-size:10px;color:var(--green);font-weight:700;text-transform:uppercase">${i.brand}</span> `:''}${i.name} <span class="badge b-avail">← Returning</span></div>`).join('');
+  document.getElementById('dmg-flag').checked=false;
+  document.getElementById('dmg-notes').value='';
+  document.getElementById('dmg-wrap').style.display='none';
+  document.getElementById('ci-actual-time').value = bk.timeIn || '';
+  openModal('m-checkin');
+}
+
+function submitCheckin(){
+  const bks=B(); const bk=bks.find(x=>x.id===CI_BK_ID); if(!bk) return;
+  const damaged  = document.getElementById('dmg-flag').checked;
+  const dmgNotes = document.getElementById('dmg-notes').value;
+  const actualTime = document.getElementById('ci-actual-time').value;
+  bk.status='returned';
+  bk.returnedAt=new Date().toISOString();
+  bk.actualCheckinTime = actualTime || bk.timeIn;
+  bk.damaged=damaged;
+  bk.damageNotes=dmgNotes;
+  SB(bks);
+
+  const gadgets=G();
+  bk.items.forEach(it=>{
+    const g=gadgets.find(x=>x.id===it.gid);
+    if(g){ g.checkedOut=Math.max(0,g.checkedOut-1); if(damaged) g.damaged=true; }
+  });
+  SG(gadgets);
+  addLog('Checked in'+(damaged?' — DAMAGED':''), bk.items.map(i=>i.name), { damaged, dmgNotes, time:actualTime });
+
+  closeModal('m-checkin');
+  toast(damaged?'Checked in — damage reported ⚠':'All items returned ✓','success');
+  sendOwnerEmail({ employee:ME.name, action:damaged?'Check-in ⚠ DAMAGE REPORTED':'Check-in', date:bk.date, checkoutTime:bk.actualCheckoutTime||bk.timeOut, checkinTime:actualTime||bk.timeIn, gadgets:bk.items.map(i=>i.name), notes:damaged?`DAMAGE: ${dmgNotes}`:(bk.notes||'') });
+  renderBookings(); renderInv();
+  if(CUR_PAGE==='who') renderWho();
+  if(CUR_PAGE==='owners') renderOwners();
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ DELETE BOOKING
+// ══════════════════════════════════════════════════════════
+function deleteBooking(id){
+  if(!confirm('Delete this booking permanently?')) return;
+  const bks = B();
+  const bk  = bks.find(x=>x.id===id);
+  if(!bk) return;
+
+  // If currently checked out, release gadget stock
+  if(bk.status==='out'){
+    const gadgets=G();
+    bk.items.forEach(it=>{
+      const g=gadgets.find(x=>x.id===it.gid);
+      if(g) g.checkedOut=Math.max(0,g.checkedOut-1);
+    });
+    SG(gadgets);
+  }
+
+  SB(bks.filter(b=>b.id!==id));
+  addLog('Booking deleted', bk.items.map(i=>i.name), { date:bk.date });
+  renderBookings();
+  renderInv();
+  if(CUR_PAGE==='owners') renderOwners();
+  toast('Booking deleted','info');
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ RENDER BOOKINGS
+// ══════════════════════════════════════════════════════════
+function renderBookings(){
+  const isOwner=ME.role==='owner';
+  let bks=B();
+  if(!isOwner) bks=bks.filter(b=>b.uid===ME.id);
+  bks.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+
+  if(!bks.length){ document.getElementById('bk-body').innerHTML=`<div class="empty"><div class="empty-ico">📅</div><div class="empty-txt">No bookings yet.<br>Create one with the button above.</div></div>`; return; }
+
+  const today=new Date().toISOString().split('T')[0];
+  const upcoming=bks.filter(b=>b.date>=today && b.status!=='returned');
+  const past    =bks.filter(b=>b.date<today  || b.status==='returned');
+
+  let html='';
+  if(upcoming.length){ html+=`<div class="sec-head">📅 Upcoming (${upcoming.length})</div><div class="tbl-wrap">${bkTable(upcoming)}</div>`; }
+  if(past.length)    { html+=`<div class="sec-head" style="margin-top:28px">🕐 Past & returned (${past.length})</div><div class="tbl-wrap">${bkTable(past)}</div>`; }
+  document.getElementById('bk-body').innerHTML=html;
+}
+
+function bkTable(bks){
+  const today=new Date().toISOString().split('T')[0];
+  const isOwner=ME.role==='owner';
+  const rows=bks.map(b=>{
+    const sMap={booked:'b-booked',out:'b-out',returned:'b-returned',cancelled:'b-maint'};
+    const sLbl={booked:'Booked',out:'Checked Out',returned:'Returned',cancelled:'Cancelled'};
+    const isMine=b.uid===ME.id;
+    let acts='';
+    // ── Check-out: available for any 'booked' booking regardless of date
+    if(b.status==='booked' && (isMine||isOwner)){
+      acts+=`<button class="btn btn-sm btn-checkout" onclick="openCheckout('${b.id}')">📤 Check out</button> `;
+    }
+    if(b.status==='out' && (isMine||isOwner)){
+      acts+=`<button class="btn btn-sm btn-checkin" onclick="openCheckin('${b.id}')">📥 Check in</button>`;
+    }
+    // ── Delete button on every booking
+    if(isMine||isOwner){
+      acts+=`<button class="btn btn-sm btn-danger" onclick="deleteBooking('${b.id}')" style="margin-top:4px;display:block" title="Delete booking">🗑 Delete</button>`;
+    }
+    const timeLabel = b.timeOut&&b.timeIn ? `<span style="font-size:10px;color:var(--muted);font-family:var(--mono)">${b.timeOut}→${b.timeIn}</span>` : '';
+    return `<tr>
+      <td><span class="mono">${b.date}</span><br>${timeLabel}</td>
+      ${isOwner?`<td><strong>${b.who}</strong></td>`:''}
+      <td>${b.items.map(i=>`<span class="badge b-maint" style="margin:2px;font-size:10px">${CAT_ICO[i.cat]||''} ${i.brand?i.brand+' ':''}${i.name}</span>`).join('')}</td>
+      <td>${b.notes?`<span style="color:var(--muted);font-size:12px">${b.notes}</span>`:'—'}</td>
+      <td>
+        <span class="badge ${sMap[b.status]||'b-booked'}">${sLbl[b.status]||b.status}</span>
+        ${b.damaged?'<br><span class="badge b-damaged" style="margin-top:4px;font-size:10px">⚠ Damage</span>':''}
+        ${b.damaged&&b.damageNotes?`<div style="font-size:11px;color:var(--red);margin-top:4px">${b.damageNotes}</div>`:''}
+        ${b.actualCheckoutTime?`<div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono)">Out: ${b.actualCheckoutTime}</div>`:''}
+        ${b.actualCheckinTime?`<div style="font-size:10px;color:var(--green);margin-top:2px;font-family:var(--mono)">In: ${b.actualCheckinTime}</div>`:''}
+      </td>
+      <td>${acts}</td>
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Date / Time</th>${isOwner?'<th>By</th>':''}<th>Gadgets</th><th>Notes</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ OWNER OVERVIEW
+// ══════════════════════════════════════════════════════════
+function renderOwners(){
+  const gadgets = G();
+  const bookings = B();
+  const emailOk = isEmailConfigured();
+
+  const owners  = USERS.filter(u=>u.role==='owner');
+  const emps    = USERS.filter(u=>u.role==='employee');
+
+  let html = '';
+
+  // Email status
+  html += `<div class="info-box ${emailOk?'green':'amber'}" style="margin-bottom:20px">
+    ${emailOk ? '✅ Email notifications are <strong>active</strong>. Owners receive emails on every booking, checkout, and check-in.' : '⚠️ Email notifications are <strong>not configured</strong>. <button class="setup-btn" onclick="openEmailConfig()" style="color:var(--amber)">Set up now →</button>'}
+  </div>`;
+
+  // Inventory summary
+  const total = gadgets.reduce((a,g)=>a+g.qty,0);
+  const out   = gadgets.reduce((a,g)=>a+g.checkedOut,0);
+  const maint = gadgets.filter(g=>g.maintenance).length;
+  const dmg   = gadgets.filter(g=>g.damaged).length;
+
+  html += `<div class="sec-head">📦 Inventory Summary</div>
+  <div class="stats-row" style="margin-bottom:28px">
+    <div class="stat"><div class="stat-val c-accent">${gadgets.length}</div><div class="stat-lbl">Gadget types</div></div>
+    <div class="stat"><div class="stat-val">${total}</div><div class="stat-lbl">Total units</div></div>
+    <div class="stat"><div class="stat-val c-green">${total-out}</div><div class="stat-lbl">Available</div></div>
+    <div class="stat"><div class="stat-val c-red">${out}</div><div class="stat-lbl">Checked out</div></div>
+    <div class="stat"><div class="stat-val c-amber">${maint}</div><div class="stat-lbl">Maintenance</div></div>
+    ${dmg?`<div class="stat"><div class="stat-val c-red">${dmg}</div><div class="stat-lbl">Damaged</div></div>`:''}
+  </div>`;
+
+  // Owner cards
+  html += `<div class="sec-head">👑 Owners</div><div class="owner-grid">`;
+  for(const u of owners){
+    const myBks = bookings.filter(b=>b.uid===u.id);
+    const out   = myBks.filter(b=>b.status==='out').length;
+    const total = myBks.length;
+    html += `<div class="owner-card">
+      <div class="owner-card-name">👤 ${u.name}</div>
+      <div class="owner-card-role">Owner</div>
+      <div class="owner-card-stats">
+        <div class="owner-stat"><div class="owner-stat-val c-accent">${total}</div><div class="owner-stat-lbl">Bookings</div></div>
+        <div class="owner-divider"></div>
+        <div class="owner-stat"><div class="owner-stat-val c-red">${out}</div><div class="owner-stat-lbl">Active</div></div>
+      </div>
+    </div>`;
+  }
+  html += '</div>';
+
+  // Employee activity
+  html += `<div class="sec-head" style="margin-top:24px">👥 Employee Activity</div>
+  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Total bookings</th><th>Currently out</th><th>Returned</th><th>Damage reports</th></tr></thead><tbody>`;
+  for(const u of emps){
+    const myBks  = bookings.filter(b=>b.uid===u.id);
+    const out    = myBks.filter(b=>b.status==='out').length;
+    const ret    = myBks.filter(b=>b.status==='returned').length;
+    const damaged= myBks.filter(b=>b.damaged).length;
+    html += `<tr>
+      <td><strong>${u.name}</strong></td>
+      <td>${myBks.length}</td>
+      <td>${out?`<span class="badge b-out">${out} out</span>`:'—'}</td>
+      <td>${ret}</td>
+      <td>${damaged?`<span class="badge b-damaged">⚠ ${damaged}</span>`:'0'}</td>
+    </tr>`;
+  }
+  html += '</tbody></table></div>';
+
+  // Live checkout table
+  const live = bookings.filter(b=>b.status==='out');
+  if(live.length){
+    html += `<div class="sec-head" style="margin-top:24px">🔴 Currently Checked Out</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Employee</th><th>Gadgets</th><th>Shoot date</th><th>Out since</th><th>Action</th></tr></thead><tbody>`;
+    for(const b of live){
+      html += `<tr>
+        <td><strong>${b.who}</strong></td>
+        <td>${b.items.map(i=>`<span class="badge b-out" style="margin:2px;font-size:10px">${i.name}</span>`).join('')}</td>
+        <td><span class="mono">${b.date}</span></td>
+        <td>${b.outAt?`<span class="mono" style="font-size:11px">${new Date(b.outAt).toLocaleString()}</span>`:'—'}</td>
+        <td><button class="btn btn-sm btn-checkin" onclick="openCheckin('${b.id}')">📥 Check in</button></td>
+      </tr>`;
+    }
+    html += '</tbody></table></div>';
+  }
+
+  document.getElementById('owners-body').innerHTML = html;
+
+  // ── Render SVG charts after DOM update ──
+  renderAnalyticsCharts(bookings, gadgets);
+}
+
+function renderAnalyticsCharts(bookings, gadgets){
+
+  // ── 1. Last 30-day bookings bar chart ──
+  const days = 30;
+  const dayCounts = {};
+  for(let i=0;i<days;i++){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    dayCounts[d.toISOString().split('T')[0]]=0;
+  }
+  bookings.forEach(b=>{ if(dayCounts[b.date]!==undefined) dayCounts[b.date]++; });
+  const dayKeys = Object.keys(dayCounts).sort();
+  const dayVals = dayKeys.map(k=>dayCounts[k]);
+  const maxDay  = Math.max(...dayVals,1);
+  const barW=14, barGap=3, chartH=80, svgW=dayKeys.length*(barW+barGap);
+  const bars = dayKeys.map((k,i)=>{
+    const h = Math.max(3,(dayVals[i]/maxDay)*chartH);
+    const x = i*(barW+barGap);
+    const y = chartH-h;
+    const isWeekend = [0,6].includes(new Date(k).getDay());
+    return `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3"
+      fill="${isWeekend?'#e6e2d9':'#c94f24'}" opacity="${dayVals[i]?1:0.3}">
+      <title>${k}: ${dayVals[i]} booking${dayVals[i]!==1?'s':''}</title>
+    </rect>`;
+  }).join('');
+  const xLabels = dayKeys.filter((_,i)=>i%5===0).map((k,idx)=>{
+    const i=dayKeys.indexOf(k);
+    return `<text x="${i*(barW+barGap)+barW/2}" y="${chartH+14}" text-anchor="middle" font-size="8" fill="#857f72">${k.slice(5)}</text>`;
+  }).join('');
+
+  // ── 2. Top gadgets by usage ──
+  const topG = [...gadgets].sort((a,b)=>b.usageCount-a.usageCount).slice(0,6);
+  const maxUsage = Math.max(...topG.map(g=>g.usageCount),1);
+
+  // ── 3. Category utilization ──
+  const catStats = {};
+  for(const cat of Object.keys(CAT_ICO)){
+    const items = gadgets.filter(g=>g.cat===cat);
+    const totalQty = items.reduce((a,g)=>a+g.qty,0);
+    const outQty   = items.reduce((a,g)=>a+g.checkedOut,0);
+    const usages   = items.reduce((a,g)=>a+g.usageCount,0);
+    if(totalQty) catStats[cat]={ totalQty, outQty, usages, pct: Math.round((outQty/totalQty)*100) };
+  }
+
+  // ── 4. This month stats ──
+  const thisMonth = new Date().toISOString().slice(0,7);
+  const monthBks  = bookings.filter(b=>b.date.startsWith(thisMonth));
+  const monthRet  = monthBks.filter(b=>b.status==='returned').length;
+  const monthDmg  = monthBks.filter(b=>b.damaged).length;
+  const activeEmp = [...new Set(bookings.filter(b=>b.status==='out').map(b=>b.who))].length;
+
+  const analyticsEl = document.getElementById('analytics-section');
+  if(!analyticsEl) return;
+
+  analyticsEl.innerHTML = `
+  <!-- Monthly KPIs -->
+  <div class="sec-head" style="margin-top:0">📈 This Month</div>
+  <div class="stats-row" style="margin-bottom:24px">
+    <div class="stat"><div class="stat-val c-accent">${monthBks.length}</div><div class="stat-lbl">Bookings</div></div>
+    <div class="stat"><div class="stat-val c-green">${monthRet}</div><div class="stat-lbl">Completed</div></div>
+    <div class="stat"><div class="stat-val c-blue">${activeEmp}</div><div class="stat-lbl">Active now</div></div>
+    ${monthDmg?`<div class="stat"><div class="stat-val c-red">${monthDmg}</div><div class="stat-lbl">Damage reports</div></div>`:''}
+    <div class="stat"><div class="stat-val c-amber">${bookings.length}</div><div class="stat-lbl">All-time bookings</div></div>
+  </div>
+
+  <!-- 30-day activity chart -->
+  <div class="sec-head">📊 Booking Activity — Last 30 Days</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 20px 14px;margin-bottom:20px;box-shadow:var(--shadow);overflow-x:auto">
+    <svg width="${svgW}" height="${chartH+20}" xmlns="http://www.w3.org/2000/svg">${bars}${xLabels}</svg>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;display:flex;gap:16px">
+      <span><span style="display:inline-block;width:10px;height:10px;background:#c94f24;border-radius:2px;margin-right:4px"></span>Weekday</span>
+      <span><span style="display:inline-block;width:10px;height:10px;background:#e6e2d9;border-radius:2px;margin-right:4px"></span>Weekend</span>
+    </div>
+  </div>
+
+  <!-- Top gadgets -->
+  <div class="sec-head">🏆 Most Used Gadgets</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:20px;box-shadow:var(--shadow)">
+    ${topG.map((g,i)=>`
+    <div style="margin-bottom:${i<topG.length-1?'14':'0'}px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <span style="font-size:13px;font-weight:600">${CAT_ICO[g.cat]||''} ${g.brand?`<span style='font-size:10px;color:var(--accent);font-weight:700;text-transform:uppercase'>${g.brand}</span> `:''} ${g.name}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--accent);font-family:var(--mono)">${g.usageCount}×</span>
+      </div>
+      <div style="background:var(--surface2);border-radius:20px;height:6px;overflow:hidden">
+        <div style="height:100%;width:${Math.round((g.usageCount/maxUsage)*100)}%;background:var(--accent);border-radius:20px;transition:width .4s"></div>
+      </div>
+    </div>`).join('')}
+  </div>
+
+  <!-- Category utilization -->
+  <div class="sec-head">📦 Category Utilization</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:24px;box-shadow:var(--shadow)">
+    ${Object.entries(catStats).map(([cat,s])=>`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <span style="font-size:15px;width:22px;text-align:center">${CAT_ICO[cat]||''}</span>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:4px">
+          <span>${cat}</span>
+          <span style="color:var(--muted)">${s.outQty}/${s.totalQty} out · <strong style="color:var(--text)">${s.usages}×</strong> used</span>
+        </div>
+        <div style="background:var(--surface2);border-radius:20px;height:7px;overflow:hidden">
+          <div style="height:100%;width:${s.pct}%;background:${s.pct>70?'var(--red)':s.pct>40?'var(--amber)':'var(--green)'};border-radius:20px"></div>
+        </div>
+      </div>
+      <span style="font-size:11px;font-weight:700;width:32px;text-align:right;color:${s.pct>70?'var(--red)':s.pct>40?'var(--amber)':'var(--green)'}">${s.pct}%</span>
+    </div>`).join('')}
+  </div>
+  `;
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ ACTIVITY LOG
+// ══════════════════════════════════════════════════════════
+function renderLog(){
+  const isOwner=ME.role==='owner';
+  let logs=LOG();
+  if(!isOwner) logs=logs.filter(l=>l.uid===ME.id);
+
+  if(!logs.length){ document.getElementById('log-body').innerHTML=`<div class="empty"><div class="empty-ico">📋</div><div class="empty-txt">No activity yet</div></div>`; return; }
+
+  const dotClass=a=>a.includes('out')?'out':a.includes('in')?'in':'bk';
+  const dotIco  =a=>a.includes('out')?'📤':a.includes('in')?'📥':'📅';
+
+  const html=`<div class="timeline">${logs.map(l=>`
+    <div class="tl-item">
+      <div class="tl-dot ${dotClass(l.action.toLowerCase())}">${dotIco(l.action.toLowerCase())}</div>
+      <div class="tl-body">
+        <div class="tl-who">${l.who}
+          <span class="badge ${l.action.includes('DAMAGED')?'b-damaged':l.action.includes('out')?'b-out':l.action.includes('in')?'b-returned':'b-booked'}" style="font-size:10px;margin-left:8px">${l.action}</span>
+        </div>
+        ${l.date?`<div class="tl-action">📅 Shoot: ${l.date}${l.time?' · 🕐 '+l.time:''}</div>`:''}
+        <div class="tl-time">${new Date(l.ts).toLocaleString()}</div>
+        <div class="tl-items">${l.gadgets.map(g=>`<span class="tl-tag">${g}</span>`).join('')}</div>
+        ${l.dmgNotes?`<div style="font-size:11px;color:var(--red);margin-top:6px;padding:6px 10px;background:var(--red-bg);border-radius:6px">⚠ ${l.dmgNotes}</div>`:''}
+      </div>
+    </div>`).join('')}</div>`;
+  document.getElementById('log-body').innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ WHO HAS WHAT
+// ══════════════════════════════════════════════════════════
+function renderWho(){
+  const checked=B().filter(b=>b.status==='out');
+  if(!checked.length){
+    document.getElementById('who-body').innerHTML=`<div class="empty"><div class="empty-ico">✅</div><div class="empty-txt">Nothing currently checked out.<br>All gadgets are available.</div></div>`;
+    return;
+  }
+  const byUser={};
+  checked.forEach(b=>{ if(!byUser[b.who]) byUser[b.who]=[]; byUser[b.who].push(b); });
+  let html='';
+  for(const [name, entries] of Object.entries(byUser)){
+    html+=`<div class="who-card"><div class="who-name">👤 ${name}</div>`;
+    entries.forEach(e=>{
+      html+=`<div class="who-date">📅 Shoot: ${e.date}${e.outAt?' · Out: '+new Date(e.outAt).toLocaleString():''}${e.actualCheckoutTime?' · Checkout: '+e.actualCheckoutTime:''}</div>
+      <div class="who-items">${e.items.map(i=>`<span class="who-tag">${CAT_ICO[i.cat]||''} ${i.brand?i.brand+' ':''}${i.name}</span>`).join('')}</div>
+      <div style="margin-top:12px"><button class="btn btn-checkin btn-sm" onclick="openCheckin('${e.id}')">📥 Check in these items</button></div>`;
+    });
+    html+=`</div>`;
+  }
+  document.getElementById('who-body').innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ MODAL & TOAST HELPERS
+// ══════════════════════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.modal-bg.open').forEach(m=>m.classList.remove('open')); });
+
+function toast(msg, type='info'){
+  const ico={success:'✓',error:'✕',info:'ℹ'}[type]||'ℹ';
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  el.innerHTML=`<span>${ico}</span><span>${msg}</span>`;
+  document.getElementById('toast-wrap').appendChild(el);
+  setTimeout(()=>el.remove(), 3800);
+}
+
+// ══════════════════════════════════════════════════════════
+// ▶ BOOT
+// ══════════════════════════════════════════════════════════
+initData();
+initEmailJS();
+buildPicker();
+</script>
+</body>
+</html>
